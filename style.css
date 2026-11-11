@@ -1,0 +1,106 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  font-family: system-ui, helvetica, arial, sans-serif;
+  margin: 0;
+  padding: 1rem;
+}
+
+main {
+  max-width: 750px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-style: italic;
+  color: #c43e00; /* darker orange: #ff6f00 fails contrast on white */
+}
+
+@media (prefers-color-scheme: dark) {
+  h1 {
+    color: #ff8f3a;
+  }
+}
+
+#status {
+  white-space: pre-line;
+  font-family: ui-monospace, monospace;
+}
+
+/* Camera and canvas output scale down on phones */
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---------- Práctica 1: vídeo con canvas superpuesto ---------- */
+
+.removed {
+  display: none;
+}
+
+#btnEnableWebcam {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  margin: 0.5rem 0;
+  cursor: pointer;
+}
+
+.camView {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin: 0.5rem 0;
+  aspect-ratio: 4 / 3;
+  background: #000;
+}
+
+/* El vídeo se estira igual que el fotograma que captura tf.data.webcam (640×480),
+   así las cajas del canvas coinciden con lo que se ve */
+.camView video,
+.camView canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* ---------- Avisos discretos ---------- */
+
+#alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 640px;
+}
+
+.alert {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.12);
+  font-size: 0.95rem;
+}
+
+.alert--remote {
+  border-color: #e09f00;
+}
+
+.alert--drink {
+  border-color: #d62839;
+}
+
+.alert--pet {
+  border-color: #2a9d8f;
+}
+
+#metrics {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}

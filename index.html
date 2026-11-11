@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Asistencia en el salón · COCO-SSD</title>
+    <link rel="stylesheet" href="style.css" />
+
+    <!-- TensorFlow.js, pinned (never @latest: backends must match the core version) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+
+    <!-- Optional extra backends (WebGL and CPU are already included above) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgpu@4.22.0/dist/tf-backend-webgpu.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js"></script>
+
+    <!-- Pre-trained model: COCO-SSD -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Asistencia en el salón con COCO-SSD</h1>
+      <p id="status" role="status">Loading TensorFlow.js…</p>
+
+      <div id="outputMessage">
+        Espera a que cargue el modelo COCO-SSD antes de activar la webcam.
+      </div>
+
+      <section id="app">
+        <button id="btnEnableWebcam" disabled>Activar webcam</button>
+
+        <div id="liveView" class="camView">
+          <video id="webcam" autoplay muted playsinline width="640" height="480"></video>
+          <canvas id="overlay" width="640" height="480"></canvas>
+        </div>
+
+        <div id="alerts" aria-live="polite"></div>
+        <p id="metrics"></p>
+      </section>
+    </main>
+
+    <!-- type="module": same pattern you'll use later with MediaPipe and Transformers.js -->
+    <script type="module" src="index.js"></script>
+  </body>
+</html>
