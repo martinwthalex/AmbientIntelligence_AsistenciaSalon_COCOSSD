@@ -9,6 +9,9 @@ import {
   boxesIntersect,
   filterLivingRoom,
   resolveRemotePhoneConflicts,
+  SlidingWindow,
+  RemoteTracker,
+  formatRemoteMessage,
 } from "../logic.js";
 
 const pred = (cls, score, bbox = [0, 0, 10, 10]) => ({ class: cls, score, bbox });
@@ -63,4 +66,112 @@ test("resolveRemotePhoneConflicts: se queda la de mayor score si IoU > 0.5", () 
 
   const tv = pred("tv", 0.9, [0, 0, 10, 20]); // otras clases no se tocan
   assert.deepEqual(resolveRemotePhoneConflicts([remote, tv]), [remote, tv]);
+});
+
+// ---------- Task 2: ventana k-de-n y rastreador del mando ----------
+
+test("SlidingWindow cuenta los últimos n valores", () => {
+  const w = new SlidingWindow(10);
+  [true, false, true, false, true].forEach((v) => w.push(v));
+  assert.equal(w.count(), 3);
+  assert.equal(w.atLeast(3), true);
+  for (let i = 0; i < 10; i++) w.push(false); // los antiguos salen de la ventana
+  assert.equal(w.count(), 0);
+  assert.equal(w.atLeast(3), false);
+});
+
+const REMOTE_BOX = [100, 200, 30, 12];
+const remote = pred("remote", 0.5, REMOTE_BOX);
+const person = pred("person", 0.9, [0, 0, 200, 400]);
+
+// Avanza el rastreador `frames` fotogramas de 100 ms con las predicciones dadas
+function run(tracker, frames, preds, t0) {
+  let state;
+  let t = t0;
+  for (let i = 0; i < frames; i++) {
+    t += 100;
+    state = tracker.update(preds, t);
+  }
+  return { state, t };
+}
+
+test("RemoteTracker confirma con 3 de 10 fotogramas", () => {
+  const tr = new RemoteTracker();
+  let s;
+  for (let i = 0; i < 10; i++) s = tr.update(i < 2 ? [remote] : [], i * 100);
+  assert.equal(s.confirmed, false);
+  assert.equal(s.lastBox, null);
+
+  const tr2 = new RemoteTracker();
+  for (let i = 0; i < 3; i++) s = tr2.update([remote], i * 100);
+  assert.equal(s.confirmed, true);
+  assert.deepEqual(s.lastBox, REMOTE_BOX);
+  assert.equal(s.lastSeenAt, 200);
+});
+
+test("RemoteTracker: perdido tras 30 fotogramas seguidos sin mando", () => {
+  const tr = new RemoteTracker();
+  let { t } = run(tr, 3, [remote], 0);
+  let r = run(tr, 29, [], t);
+  assert.equal(r.state.lost, false);
+  r = run(tr, 1, [], r.t);
+  assert.equal(r.state.lost, true);
+  assert.deepEqual(r.state.lastBox, REMOTE_BOX); // recuerda la última posición
+});
+
+test("RemoteTracker: aviso con persona y más de 60 s", () => {
+  const tr = new RemoteTracker();
+  const seen = tr.update([remote], 0) && tr.update([remote], 100) && tr.update([remote], 200);
+  assert.equal(seen.lastSeenAt, 200);
+  run(tr, 30, [], 200); // perdido
+  let s = tr.update([person], 200 + 61_000);
+  assert.deepEqual(s.alert, { minutes: 1, box: REMOTE_BOX });
+  s = tr.update([person], 200 + 125_000);
+  assert.equal(s.alert.minutes, 2);
+});
+
+test("RemoteTracker: sin persona no hay aviso; aparece cuando entra", () => {
+  const tr = new RemoteTracker();
+  run(tr, 3, [remote], 0);
+  run(tr, 30, [], 300);
+  assert.equal(tr.update([], 120_000).alert, null);
+  assert.notEqual(tr.update([person], 120_100).alert, null);
+});
+
+test("RemoteTracker: persona con score bajo no cuenta como persona", () => {
+  const tr = new RemoteTracker();
+  run(tr, 3, [remote], 0);
+  run(tr, 30, [], 300);
+  assert.equal(tr.update([pred("person", 0.5)], 120_000).alert, null);
+});
+
+test("RemoteTracker: mando nunca visto → sin aviso", () => {
+  const tr = new RemoteTracker();
+  const { state } = run(tr, 50, [person], 0);
+  assert.equal(state.lost, false);
+  assert.equal(tr.update([person], 120_000).alert, null);
+});
+
+test("RemoteTracker: el aviso desaparece al reconfirmar el mando", () => {
+  const tr = new RemoteTracker();
+  run(tr, 3, [remote], 0);
+  run(tr, 30, [], 300);
+  assert.notEqual(tr.update([person], 100_000).alert, null);
+  let s;
+  for (let i = 1; i <= 3; i++) s = tr.update([person, remote], 100_000 + i * 100);
+  assert.equal(s.alert, null);
+  assert.equal(s.lost, false);
+  assert.equal(s.lastSeenAt, 100_300);
+});
+
+test("RemoteTracker: con varios mandos guarda el de mayor score", () => {
+  const tr = new RemoteTracker();
+  const best = pred("remote", 0.8, [1, 2, 3, 4]);
+  let s;
+  for (let i = 0; i < 3; i++) s = tr.update([remote, best], i * 100);
+  assert.deepEqual(s.lastBox, [1, 2, 3, 4]);
+});
+
+test("formatRemoteMessage usa el texto del enunciado", () => {
+  assert.equal(formatRemoteMessage(3), "El mando se vio por última vez hace 3 minutos");
 });

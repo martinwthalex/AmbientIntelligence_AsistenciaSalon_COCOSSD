@@ -54,3 +54,64 @@ export function resolveRemotePhoneConflicts(predictions) {
   }
   return predictions.filter((p) => !discarded.has(p));
 }
+
+// Ventana deslizante de los últimos n fotogramas: "visto en k de los últimos n"
+export class SlidingWindow {
+  constructor(n) {
+    this.n = n;
+    this.values = [];
+  }
+  push(value) {
+    this.values.push(Boolean(value));
+    if (this.values.length > this.n) this.values.shift();
+  }
+  count() {
+    return this.values.filter(Boolean).length;
+  }
+  atLeast(k) {
+    return this.count() >= k;
+  }
+}
+
+const isPerson = (p) => p.class === "person" && p.score >= THRESHOLDS.display;
+
+// ¿Dónde está el mando? Recuerda su última posición confirmada y avisa si se pierde
+export class RemoteTracker {
+  constructor({ k = 3, n = 10, lostAfterFrames = 30, alertAfterMs = 60_000 } = {}) {
+    this.k = k;
+    this.window = new SlidingWindow(n);
+    this.lostAfterFrames = lostAfterFrames;
+    this.alertAfterMs = alertAfterMs;
+    this.lastBox = null;
+    this.lastSeenAt = null;
+    this.missed = 0; // fotogramas desde la última detección confirmada
+  }
+
+  update(predictions, now) {
+    const remotes = predictions.filter((p) => p.class === "remote");
+    this.window.push(remotes.length > 0);
+    const confirmed = this.window.atLeast(this.k);
+
+    if (confirmed && remotes.length > 0) {
+      const best = remotes.reduce((a, b) => (b.score > a.score ? b : a));
+      this.lastBox = best.bbox;
+      this.lastSeenAt = now;
+      this.missed = 0;
+    } else {
+      this.missed++;
+    }
+
+    const lost = this.lastBox !== null && this.missed >= this.lostAfterFrames;
+    const elapsed = lost ? now - this.lastSeenAt : 0;
+    const alert =
+      lost && predictions.some(isPerson) && elapsed > this.alertAfterMs
+        ? { minutes: Math.max(1, Math.floor(elapsed / 60_000)), box: this.lastBox }
+        : null;
+
+    return { confirmed, lost, lastBox: this.lastBox, lastSeenAt: this.lastSeenAt, alert };
+  }
+}
+
+export function formatRemoteMessage(minutes) {
+  return `El mando se vio por última vez hace ${minutes} minutos`;
+}
