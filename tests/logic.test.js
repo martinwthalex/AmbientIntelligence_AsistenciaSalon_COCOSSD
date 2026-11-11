@@ -12,6 +12,13 @@ import {
   SlidingWindow,
   RemoteTracker,
   formatRemoteMessage,
+  DRINK_CLASSES,
+  PET_CLASSES,
+  drinkNearLaptop,
+  petOnCouch,
+  DebouncedRule,
+  DRINK_MESSAGE,
+  PET_MESSAGES,
 } from "../logic.js";
 
 const pred = (cls, score, bbox = [0, 0, 10, 10]) => ({ class: cls, score, bbox });
@@ -174,4 +181,52 @@ test("RemoteTracker: con varios mandos guarda el de mayor score", () => {
 
 test("formatRemoteMessage usa el texto del enunciado", () => {
   assert.equal(formatRemoteMessage(3), "El mando se vio por última vez hace 3 minutos");
+});
+
+// ---------- Task 3: bebida–portátil y mascota–sofá ----------
+
+const LAPTOP = pred("laptop", 0.9, [100, 100, 200, 100]); // w=200, h=100
+const cupAt = (x, y = 120, cls = "cup") => pred(cls, 0.9, [x, y, 20, 30]);
+
+test("clases y mensajes del enunciado", () => {
+  assert.deepEqual(DRINK_CLASSES, ["cup", "wine glass", "bottle"]);
+  assert.deepEqual(PET_CLASSES, ["dog", "cat"]);
+  assert.equal(DRINK_MESSAGE, "Cuidado: tienes una bebida muy cerca del portátil.");
+  assert.deepEqual(PET_MESSAGES, {
+    dog: "Tu perro está subido al sofá.",
+    cat: "Tu gato está subido al sofá.",
+  });
+});
+
+test("drinkNearLaptop: solapada, cerca (0.2·w) y lejos (0.3·w)", () => {
+  assert.equal(drinkNearLaptop([LAPTOP, cupAt(150)]), true); // encima del portátil
+  assert.equal(drinkNearLaptop([LAPTOP, cupAt(300 + 40)]), true); // 0.2·w a la derecha
+  assert.equal(drinkNearLaptop([LAPTOP, cupAt(300 + 60)]), false); // 0.3·w a la derecha
+  assert.equal(drinkNearLaptop([LAPTOP, cupAt(340, 120, "wine glass")]), true);
+  assert.equal(drinkNearLaptop([LAPTOP, cupAt(340, 120, "bottle")]), true);
+});
+
+test("drinkNearLaptop: basta un par; sin portátil no hay aviso", () => {
+  assert.equal(drinkNearLaptop([cupAt(900), LAPTOP, cupAt(150)]), true);
+  assert.equal(drinkNearLaptop([cupAt(150)]), false);
+  const otherLaptop = pred("laptop", 0.9, [800, 100, 200, 100]);
+  assert.equal(drinkNearLaptop([LAPTOP, otherLaptop, cupAt(850)]), true);
+});
+
+const COUCH = pred("couch", 0.9, [0, 0, 400, 200]);
+
+test("petOnCouch: fracción de la caja de la mascota dentro del sofá", () => {
+  assert.equal(petOnCouch([COUCH, pred("dog", 0.9, [340, 50, 100, 50])]), "dog"); // 60 %
+  assert.equal(petOnCouch([COUCH, pred("dog", 0.9, [360, 50, 100, 50])]), null); // 40 %
+  assert.equal(petOnCouch([COUCH, pred("cat", 0.9, [50, 50, 40, 40])]), "cat");
+  assert.equal(petOnCouch([pred("cat", 0.9, [50, 50, 40, 40])]), null); // sin sofá
+});
+
+test("DebouncedRule: activa con 3 de los últimos 5", () => {
+  const r = new DebouncedRule();
+  const out = [true, false, true, false, true].map((v) => r.update(v));
+  assert.deepEqual(out, [false, false, false, false, true]);
+  const r2 = new DebouncedRule();
+  assert.equal(r2.update(true), false);
+  assert.equal(r2.update(true), false);
 });

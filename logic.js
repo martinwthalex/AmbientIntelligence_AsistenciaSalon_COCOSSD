@@ -115,3 +115,47 @@ export class RemoteTracker {
 export function formatRemoteMessage(minutes) {
   return `El mando se vio por última vez hace ${minutes} minutos`;
 }
+
+// Un aviso solo se muestra si su condición se cumple en k de los últimos n fotogramas
+export class DebouncedRule {
+  constructor({ k = 3, n = 5 } = {}) {
+    this.k = k;
+    this.window = new SlidingWindow(n);
+  }
+  update(active) {
+    this.window.push(active);
+    return this.window.atLeast(this.k);
+  }
+}
+
+// Bebida cerca del portátil
+export const DRINK_CLASSES = ["cup", "wine glass", "bottle"];
+export const DRINK_MESSAGE = "Cuidado: tienes una bebida muy cerca del portátil.";
+
+// Zona de peligro = caja del portátil ampliada un `margin` de su tamaño por cada lado
+export function drinkNearLaptop(predictions, margin = 0.25) {
+  const drinks = predictions.filter((p) => DRINK_CLASSES.includes(p.class));
+  const dangerZones = predictions
+    .filter((p) => p.class === "laptop")
+    .map((p) => expandBox(p.bbox, margin));
+  return drinks.some((d) => dangerZones.some((zone) => boxesIntersect(d.bbox, zone)));
+}
+
+// Funcionalidad extra: mascota subida al sofá
+export const PET_CLASSES = ["dog", "cat"];
+export const PET_MESSAGES = {
+  dog: "Tu perro está subido al sofá.",
+  cat: "Tu gato está subido al sofá.",
+};
+
+// Fracción de la caja de la mascota que cae dentro del sofá (no IoU: la mascota es
+// mucho más pequeña que el sofá y el IoU nunca llegaría a un umbral razonable)
+export function petOnCouch(predictions, minFraction = 0.5) {
+  const couches = predictions.filter((p) => p.class === "couch");
+  const pet = predictions.find(
+    (p) =>
+      PET_CLASSES.includes(p.class) &&
+      couches.some((c) => intersectionArea(p.bbox, c.bbox) / area(p.bbox) >= minFraction)
+  );
+  return pet ? pet.class : null;
+}
