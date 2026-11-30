@@ -4,8 +4,6 @@
 
 An ambient-intelligence prototype that watches a living room through the webcam and gives discreet reminders. Object detection runs **entirely in the browser** with [TensorFlow.js](https://www.tensorflow.org/js) and the pre-trained **COCO-SSD** model. No video leaves your machine.
 
-<!-- Add a screenshot or GIF here: docs/demo.gif -->
-
 ## What it does
 
 | Reminder | Rule |
